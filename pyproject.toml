@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pinn-rheology"
+version = "0.1.0"
+description = "Physics-informed neural networks for incompressible non-Newtonian flow"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Adithya Balakumar" }]
+dependencies = [
+  "numpy==1.26.4",
+  "scipy==1.13.1",
+  "matplotlib==3.9.0",
+  "pandas==2.2.2",
+  "pyyaml==6.0.1",
+  "torch==2.6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.2.2",
+  "ruff==0.5.0",
+]
+
+[project.scripts]
+pinn-rheology-train = "pinn_rheology.cli:train_main"
+pinn-rheology-eval = "pinn_rheology.cli:eval_main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
