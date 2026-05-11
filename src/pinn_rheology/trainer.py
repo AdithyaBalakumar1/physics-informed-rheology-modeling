@@ -24,6 +24,7 @@ from pinn_rheology.benchmarks.channel import (
     pressure_gauge_loss as channel_pressure_gauge_loss,
 )
 from pinn_rheology.config import ExperimentConfig
+from pinn_rheology.metadata import save_run_artifacts
 from pinn_rheology.model import PINNMLP
 from pinn_rheology.pde import navier_stokes_residuals
 from pinn_rheology.plotting import save_cavity_plots, save_channel_plots
@@ -54,6 +55,7 @@ def train(config: ExperimentConfig) -> Path:
 
     out_dir = Path(config.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    save_run_artifacts(out_dir, config)
 
     device = torch.device(config.device)
     model = _build_model(config).to(device)
@@ -87,11 +89,12 @@ def train(config: ExperimentConfig) -> Path:
             rheology_params=config.rheology_params,
             body_force=(config.body_force_x, config.body_force_y),
         )
-        pde_loss = (
-            residuals["continuity"].square().mean()
-            + residuals["momentum_x"].square().mean()
-            + residuals["momentum_y"].square().mean()
-        )
+        continuity_l2 = residuals["continuity"].square().mean()
+        momentum_x_l2 = residuals["momentum_x"].square().mean()
+        momentum_y_l2 = residuals["momentum_y"].square().mean()
+        pde_loss = continuity_l2 + momentum_x_l2 + momentum_y_l2
+        gamma_mean = residuals["gamma_dot"].mean()
+        mu_mean = residuals["mu"].mean()
 
         loss = (
             config.pde_weight * pde_loss
@@ -122,8 +125,27 @@ def train(config: ExperimentConfig) -> Path:
                 "pde_loss": float(pde_loss.item()),
                 "bc_loss": float(bc_loss.item()),
                 "gauge_loss": float(gauge_loss.item()),
+                "continuity_l2": float(continuity_l2.item()),
+                "momentum_x_l2": float(momentum_x_l2.item()),
+                "momentum_y_l2": float(momentum_y_l2.item()),
+                "gamma_mean": float(gamma_mean.item()),
+                "mu_mean": float(mu_mean.item()),
             }
         )
+
+        if config.log_every and (
+            epoch == 1 or epoch == config.epochs or epoch % config.log_every == 0
+        ):
+            metrics = [
+                f"epoch={epoch}",
+                f"loss={loss.item():.4e}",
+                f"pde={pde_loss.item():.4e}",
+                f"bc={bc_loss.item():.4e}",
+                f"gauge={gauge_loss.item():.4e}",
+                f"mu_mean={mu_mean.item():.3f}",
+                f"gamma_mean={gamma_mean.item():.3f}",
+            ]
+            print(" | ".join(metrics))
 
     pd.DataFrame(history).to_csv(out_dir / "metrics.csv", index=False)
     torch.save(model.state_dict(), out_dir / "model.pt")
@@ -160,7 +182,19 @@ def _evaluate_channel(config: ExperimentConfig, model: PINNMLP) -> None:
         )
 
     mse = float(np.mean((u_pred - u_ref) ** 2.0))
-    pd.DataFrame([{"channel_profile_mse": mse}]).to_csv(out_dir / "eval_metrics.csv", index=False)
+    rel_l2 = float(np.linalg.norm(u_pred - u_ref) / (np.linalg.norm(u_ref) + 1e-12))
+    flow_rate_pinn = float(np.trapz(u_pred, y))
+    flow_rate_ref = float(np.trapz(u_ref, y))
+    pd.DataFrame(
+        [
+            {
+                "channel_profile_mse": mse,
+                "channel_profile_rel_l2": rel_l2,
+                "channel_flow_rate_pinn": flow_rate_pinn,
+                "channel_flow_rate_ref": flow_rate_ref,
+            }
+        ]
+    ).to_csv(out_dir / "eval_metrics.csv", index=False)
     save_channel_plots(out_dir, y, u_pred, u_ref, model, config)
 
 
@@ -186,9 +220,20 @@ def _evaluate_cavity(config: ExperimentConfig, model: PINNMLP) -> None:
 
     u_mse = float(np.mean((u - baseline["u"]) ** 2.0))
     v_mse = float(np.mean((v - baseline["v"]) ** 2.0))
-    pd.DataFrame([{"cavity_u_mse": u_mse, "cavity_v_mse": v_mse}]).to_csv(
-        out_dir / "eval_metrics.csv", index=False
-    )
+    x_mid = int(np.argmin(np.abs(baseline["x"] - 0.5)))
+    y_mid = int(np.argmin(np.abs(baseline["y"] - 0.5)))
+    center_u_mse = float(np.mean((u[:, x_mid] - baseline["u"][:, x_mid]) ** 2.0))
+    center_v_mse = float(np.mean((v[y_mid, :] - baseline["v"][y_mid, :]) ** 2.0))
+    pd.DataFrame(
+        [
+            {
+                "cavity_u_mse": u_mse,
+                "cavity_v_mse": v_mse,
+                "cavity_centerline_u_mse": center_u_mse,
+                "cavity_centerline_v_mse": center_v_mse,
+            }
+        ]
+    ).to_csv(out_dir / "eval_metrics.csv", index=False)
     save_cavity_plots(out_dir, baseline["x"], baseline["y"], u, v, baseline)
 
 

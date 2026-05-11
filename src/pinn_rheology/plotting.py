@@ -31,11 +31,44 @@ def save_channel_plots(
     fig.savefig(output_dir / "channel_velocity_profile.png", dpi=150)
     plt.close(fig)
 
+    device = next(model.parameters()).device
+    x_mid = 0.5 * (config.domain["xmin"] + config.domain["xmax"])
+    line_pts = np.column_stack([np.full_like(y, x_mid), y])
+    tensor_line = torch.tensor(line_pts, dtype=torch.float32, device=device)
+    with torch.enable_grad():
+        line_res = navier_stokes_residuals(
+            model,
+            tensor_line,
+            config.re,
+            config.rheology,
+            config.rheology_params,
+            (config.body_force_x, config.body_force_y),
+        )
+    gamma = line_res["gamma_dot"].detach().cpu().numpy().squeeze()
+    mu = line_res["mu"].detach().cpu().numpy().squeeze()
+
+    fig, ax = plt.subplots(figsize=(5, 4))
+    ax.plot(gamma, y, lw=2)
+    ax.set_xlabel("shear rate")
+    ax.set_ylabel("y")
+    ax.set_title("Channel shear-rate profile")
+    fig.tight_layout()
+    fig.savefig(output_dir / "channel_shear_rate_profile.png", dpi=150)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(5, 4))
+    ax.plot(mu, y, lw=2)
+    ax.set_xlabel("effective viscosity")
+    ax.set_ylabel("y")
+    ax.set_title("Channel viscosity profile")
+    fig.tight_layout()
+    fig.savefig(output_dir / "channel_viscosity_profile.png", dpi=150)
+    plt.close(fig)
+
     gx = np.linspace(config.domain["xmin"], config.domain["xmax"], 60)
     gy = np.linspace(config.domain["ymin"], config.domain["ymax"], 60)
     xx, yy = np.meshgrid(gx, gy)
     pts = np.column_stack([xx.ravel(), yy.ravel()])
-    device = next(model.parameters()).device
     tensor_pts = torch.tensor(pts, dtype=torch.float32, device=device)
     with torch.enable_grad():
         res = navier_stokes_residuals(
@@ -120,4 +153,15 @@ def save_cavity_plots(
     ax.set_title("Baseline vorticity contours")
     fig.tight_layout()
     fig.savefig(output_dir / "cavity_vorticity_baseline.png", dpi=150)
+    plt.close(fig)
+
+    speed = np.sqrt(u_pinn**2 + v_pinn**2)
+    fig, ax = plt.subplots(figsize=(5, 4))
+    cs = ax.contourf(xx, yy, speed, levels=20)
+    fig.colorbar(cs, ax=ax, label="speed")
+    ax.set_xlabel("x")
+    ax.set_ylabel("y")
+    ax.set_title("PINN speed contours")
+    fig.tight_layout()
+    fig.savefig(output_dir / "cavity_speed_pinn.png", dpi=150)
     plt.close(fig)

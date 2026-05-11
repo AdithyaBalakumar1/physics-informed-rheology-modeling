@@ -19,6 +19,47 @@ Build reproducible PINN experiments for incompressible non-Newtonian fluid mecha
    - channel: analytic power-law + Carreau profile integration
    - cavity: finite-difference streamfunction-vorticity pseudo-time solver
 
+## Loss definition (summary)
+
+Total loss is a weighted sum:
+
+- `L_pde`: momentum + continuity residuals (mean-squared)
+- `L_bc`: benchmark boundary losses
+- `L_gauge`: pointwise pressure gauge
+
+The training log stores individual components, plus mean shear rate and viscosity to
+monitor rheology evolution during optimization.
+
+## RAR (residual-based adaptive refinement)
+
+1. Sample candidate interior points.
+2. Evaluate residual norm.
+3. Select top-k residual points.
+4. Append to interior set for the next epoch batch.
+
+This concentrates collocation density where physics residuals are largest.
+
+## Baseline details
+
+### Channel Poiseuille (power-law)
+
+Analytic profile for planar Poiseuille flow:
+
+\\[
+u(y)=\\frac{n}{n+1}\\left(\\frac{|\\partial_x p|}{K}\\right)^{\\frac{1}{n}}
+\\left(\\left(\\frac{H}{2}\\right)^{1+\\frac{1}{n}}-|y-H/2|^{1+\\frac{1}{n}}\\right)
+\\]
+
+### Channel Poiseuille (Carreau)
+
+Iterative inversion of \\(\\tau=\\mu(\\dot\\gamma)\\dot\\gamma\\) with numerical integration
+to recover velocity profile.
+
+### Lid-driven cavity
+
+Streamfunction-vorticity pseudo-time stepping on a coarse grid yields quick reference
+centerline velocity comparisons and contour plots.
+
 ## Suggested experiment tables
 
 - Hyperparameters (`hidden_dim`, `depth`, `RAR frequency`, collocation counts)
@@ -26,6 +67,8 @@ Build reproducible PINN experiments for incompressible non-Newtonian fluid mecha
 - Metrics:
   - PDE residual norms
   - Profile/field MSE against baseline
+  - Relative L2 profile error
+  - Integrated flow rate (channel)
   - Runtime on CPU
 
 ## Expected figures
@@ -33,9 +76,11 @@ Build reproducible PINN experiments for incompressible non-Newtonian fluid mecha
 - Channel:
   - velocity profile PINN vs reference
   - residual heatmap
+  - shear-rate and viscosity profiles
 - Cavity:
   - vertical and horizontal centerline velocity comparisons
   - streamfunction and vorticity contours (baseline)
+  - PINN speed contours
 
 ## Reproducibility checklist
 

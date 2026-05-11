@@ -15,7 +15,7 @@ Research-grade repository for Physics-Informed Neural Networks (PINNs) on steady
   - Channel: analytic power-law + numerical Carreau profile
   - Cavity: finite-difference streamfunction-vorticity pseudo-time baseline
 - Reproducible YAML configs + CLI entrypoints
-- Artifacts: checkpoints, CSV metrics, figures
+- Artifacts: checkpoints, CSV metrics, resolved configs, run metadata, figures
 - CI with Ruff + Pytest
 
 ---
@@ -81,6 +81,21 @@ pinn-rheology-eval --config configs/channel_demo.yaml
 - `pinn-rheology-train --config <yaml>`
 - `pinn-rheology-eval --config <yaml>`
 
+## Configuration overview
+
+Each YAML config defines:
+
+- `benchmark`: `channel` or `cavity`
+- `rheology`: `power_law` or `carreau`
+- `domain`: `xmin, xmax, ymin, ymax`
+- `re`, `body_force_x`, `body_force_y`
+- `n_interior`, `n_boundary`
+- `rar_every`, `rar_candidates`, `rar_select`
+- `log_every` (training print interval)
+- `hidden_dim`, `depth`, `fourier_features`, `fourier_sigma`
+- `rheology_params`: model-specific parameters
+- `baseline`: settings for lightweight references
+
 ## Outputs
 
 Each run writes into `output_dir` from config:
@@ -88,13 +103,19 @@ Each run writes into `output_dir` from config:
 - `model.pt` (checkpoint)
 - `metrics.csv` (training history)
 - `eval_metrics.csv` (quantitative benchmark comparison)
+- `config_resolved.yaml` (frozen config snapshot)
+- `run_metadata.json` (runtime, device, git metadata)
+- `runtime_versions.txt` (dependency versions)
 - Figures, e.g.
   - `channel_velocity_profile.png`
   - `channel_residual_heatmap.png`
+  - `channel_shear_rate_profile.png`
+  - `channel_viscosity_profile.png`
   - `cavity_centerline_u.png`
   - `cavity_centerline_v.png`
   - `cavity_streamfunction_baseline.png`
   - `cavity_vorticity_baseline.png`
+  - `cavity_speed_pinn.png`
 
 ## Boundary conditions
 
@@ -116,6 +137,7 @@ src/pinn_rheology/
   benchmarks/          # BC losses by benchmark
   cli.py
   config.py
+  metadata.py          # run metadata capture
   model.py             # MLP + optional Fourier features
   pde.py               # NS residuals
   plotting.py
@@ -146,3 +168,10 @@ CI (`.github/workflows/ci.yml`) runs:
 - Add optional mixed hard-BC transformations
 - Add uncertainty quantification and hyperparameter sweeps
 - Add higher-fidelity CFD baselines (optional FEniCS/Firedrake branch)
+
+## Reference configs
+
+Longer runs for paper-grade figures are provided in:
+
+- `configs/channel_reference.yaml`
+- `configs/cavity_reference.yaml`

@@ -13,6 +13,7 @@ rar_candidates: 1200
 rar_select: 400
 n_interior: 1200
 n_boundary: 300
+log_every: 25
 pressure_gauge_weight: 0.1
 bc_weight: 8.0
 pde_weight: 1.0
