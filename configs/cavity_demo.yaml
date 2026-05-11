@@ -1,0 +1,38 @@
+benchmark: cavity
+rheology: carreau
+seed: 11
+device: cpu
+output_dir: outputs/cavity_demo
+epochs: 250
+lr: 0.001
+re: 100.0
+body_force_x: 0.0
+body_force_y: 0.0
+rar_every: 50
+rar_candidates: 1200
+rar_select: 400
+n_interior: 1200
+n_boundary: 300
+pressure_gauge_weight: 0.1
+bc_weight: 8.0
+pde_weight: 1.0
+hidden_dim: 64
+depth: 4
+fourier_features: 8
+fourier_sigma: 2.0
+domain:
+  xmin: 0.0
+  xmax: 1.0
+  ymin: 0.0
+  ymax: 1.0
+rheology_params:
+  mu0: 2.0
+  mu_inf: 0.1
+  lambda: 1.5
+  n: 0.7
+  eps: 1.0e-6
+baseline:
+  nx: 33
+  ny: 33
+  steps: 300
+  dt: 0.0005
