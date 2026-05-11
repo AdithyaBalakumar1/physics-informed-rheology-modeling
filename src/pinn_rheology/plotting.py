@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
+from pinn_rheology.config import ExperimentConfig
 from pinn_rheology.pde import navier_stokes_residuals
 
 
@@ -15,7 +16,7 @@ def save_channel_plots(
     u_pred: np.ndarray,
     u_ref: np.ndarray,
     model: torch.nn.Module,
-    config,
+    config: ExperimentConfig,
 ) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
 
